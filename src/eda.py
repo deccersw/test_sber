@@ -50,6 +50,17 @@ class Eda:
         self.__print_box_sessions()
 
     def __print_graph_info(self) -> None:
+        count = 0
+        for item in self.graph.items():
+            count + item[1][item[0]]
+        print(f'Кол-во пар вида товар А -> товар А: {count}')
+
+        count = 0
+        for items in self.dataset:
+            count += len(set(items)) < len(items)
+        print(
+            f'Кол-во сессий, в которых есть циклы вида товар А -> ...\
+ -> товар А: {count}')
         self.__print_log_log_sessions()
 
     def __print_shape(self) -> None:
@@ -89,7 +100,8 @@ class Eda:
     def __print_log_log_sessions(self) -> None:
         out_degrees = [len(x) for x in self.transitions.values()]
         sorted_degrees = sorted(out_degrees, reverse=True)
-        print(sorted_degrees[0], sorted_degrees[-1])
+        print(f'Максимальное число исходящих товаров: {sorted_degrees[0]}')
+        print(f'Минимальное число исходящих товаров: {sorted_degrees[-1]}')
         ranks = range(1, len(sorted_degrees) + 1)
 
         fig, ax = plt.subplots(figsize=(8, 5))
