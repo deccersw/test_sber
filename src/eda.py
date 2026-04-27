@@ -1,4 +1,4 @@
-from collections import defaultdict
+from collections import defaultdict, Counter
 import pandas as pd
 import numpy as np
 import seaborn as sns
@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 
 
 class Eda:
-    def __init__(self, dataset: list, graph: defaultdict,
+    def __init__(self, dataset: list, graph,
                  goods: defaultdict, transitions: defaultdict) -> None:
         self.dataset = dataset
         self.graph = graph
@@ -16,7 +16,6 @@ class Eda:
     def analyse(self) -> None:
         self.df = pd.DataFrame(self.dataset)
         self.df["session_length"] = self.df.notna().sum(axis=1)
-
         self.__print_sessions_info()
         self.__print_goods_info()
         self.__print_graph_info()
@@ -33,6 +32,12 @@ class Eda:
 
     def __print_sessions_info(self) -> None:
         self.__print_shape()
+
+        counter1 = Counter(self.df.iloc[:, 0])
+        print(counter1.most_common(5))
+
+        counter2 = Counter(x[-1] for x in self.dataset)
+        print(counter2.most_common(5))
 
         max_session = self.df["session_length"].max()
         min_session = self.df["session_length"].min()
@@ -52,7 +57,7 @@ class Eda:
     def __print_graph_info(self) -> None:
         count = 0
         for item in self.graph.items():
-            count + item[1][item[0]]
+            count += item[1].get(item[0], 0)
         print(f'Кол-во пар вида товар А -> товар А: {count}')
 
         count = 0
@@ -61,7 +66,33 @@ class Eda:
         print(
             f'Кол-во сессий, в которых есть циклы вида товар А -> ...\
  -> товар А: {count}')
+
+        self.__scored_probabilities()
+
         self.__print_log_log_sessions()
+
+    def __scored_probabilities(self) -> None:
+
+        probabilities = []
+        for item in self.graph.items():
+            for b in item[1].items():
+                probabilities.append([item[0], b[0], b[1]])
+        probabilities = sorted(probabilities, key=lambda x: x[2])
+
+        print(probabilities[:10])
+        print(probabilities[-10:])
+
+        probs = [p for _, _, p in probabilities]
+
+        fig, ax = plt.subplots(figsize=(8, 5))
+        ax.hist(probs, bins=50, edgecolor='black', alpha=0.7)
+        ax.set_xlabel('P(j | i)')
+        ax.set_ylabel('Число рёбер (log)')
+        ax.set_yscale('log')
+        ax.set_title('Распределение вероятностей переходов')
+        ax.grid(alpha=0.3)
+
+        plt.show()
 
     def __print_shape(self) -> None:
         shape = self.df.shape

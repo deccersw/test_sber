@@ -5,8 +5,10 @@ import eda
 def main():
     dir = "data/sessions.jsonl"
     data = dataset.Dataset(dir)
-    print(data.sessions)
-    analyse = eda.Eda(data.sessions, data.transitions,
+    # print(data.graph)
+    # for item in data.graph.items():
+    #     print(item)
+    analyse = eda.Eda(data.sessions, data.graph,
                       data.goods, data.transitions)
     analyse.analyse()
 

@@ -26,15 +26,16 @@ class Dataset:
             for i, j in pairwise(session):
                 transitions[i][j] += 1
         self.__transitions = transitions
-        graph = {}
+        graph = defaultdict()
 
         for state, counter in transitions.items():
             total = sum(counter.values())
-            graph[state] = {
-                next_state: count / total
-                for next_state, count in counter.items()
-            }
-
+            graph[state] = defaultdict(float,
+                                       {
+                                           next_state: count / total
+                                           for next_state,
+                                           count in counter.items()
+                                       })
         return graph
 
     def __init__(self, dir: str) -> None:
