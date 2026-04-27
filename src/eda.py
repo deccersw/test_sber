@@ -21,27 +21,28 @@ class Eda:
         self.__print_graph_info()
 
     def __print_goods_info(self) -> None:
-        print(f'Число уникальных товаров: {len(self.goods)}')
-        print('10 популярных товаров:')
-        for i in self.goods.most_common(10):
-            print(i)
-        print('10 товаров с самой низкой популярностью:')
-        for i in sorted(self.goods.items(), key=lambda x: x[1])[:10]:
-            print(i)
+        print(f'\n{"="*50}')
+        print(f'  ТОВАРЫ')
+        print(f'{"="*50}')
+        print(f'  Уникальных товаров: {len(self.goods)}')
+
+        print(f'\n  Топ-10 популярных:')
+        for rank, (item, cnt) in enumerate(
+                self.goods.most_common(10), 1):
+            print(f'    {rank:>2}. товар {item:>3d}: {cnt:>4d} просмотров ')
+
+        print(f'\n  Топ-10 редких:')
+        for rank, (item, cnt) in enumerate(
+                sorted(self.goods.items(), key=lambda x: x[1])[:10], 1):
+            print(f'    {rank:>2}. товар {item:>3d}: {cnt:>4d} просмотров')
+
         self.__print_log_log_goods()
 
     def __print_sessions_info(self) -> None:
-        self.__print_shape()
-
-        print('5 самых популярных первых товаров')
-
-        counter1 = Counter(self.df.iloc[:, 0])
-        print(counter1.most_common(5))
-
-        print('5 самых популярных последних товаров')
-
-        counter2 = Counter(x[-1] for x in self.dataset)
-        print(counter2.most_common(5))
+        print(f'{"="*50}')
+        print(f'  СЕССИИ')
+        print(f'{"="*50}')
+        print(f'  Всего сессий: {len(self.dataset)}')
 
         max_session = self.df["session_length"].max()
         min_session = self.df["session_length"].min()
@@ -50,44 +51,69 @@ class Eda:
         mean_session = round(self.df["session_length"].mean(), 2)
         mode_session = self.df["session_length"].mode()[0]
 
-        print(f'Максимальное кол-во кликов в сессии {max_session}\n\
-Минимальное кол-во кликов в сессии {min_session}\n\
-Среднее кол-во кликов в сессии {mean_session}\n\
-Мода кол-ва кликов в сессии {mode_session}')
+        print(f'\n  Длина сессий:')
+        print(f'    Мин:     {min_session}')
+        print(f'    Макс:    {max_session}')
+        print(f'    Среднее: {mean_session}')
+        print(f'    Мода:    {mode_session}')
+
+        counter1 = Counter(self.df.iloc[:, 0])
+        print(f'\n  Топ-5 стартовых товаров:')
+        for item, cnt in counter1.most_common(5):
+            print(f'    товар {item:>3d}: {cnt:>3d} сессий '
+                  f'({cnt / len(self.dataset) * 100:.1f}%)')
+
+        counter2 = Counter(x[-1] for x in self.dataset)
+        print(f'\n  Топ-5 финальных товаров:')
+        for item, cnt in counter2.most_common(5):
+            print(f'    товар {item:>3d}: {cnt:>3d} сессий '
+                  f'({cnt / len(self.dataset) * 100:.1f}%)')
 
         self.__print_hist_len_sessions()
         self.__print_box_sessions()
 
     def __print_graph_info(self) -> None:
+        print(f'\n{"="*50}')
+        print(f'  ГРАФ ПЕРЕХОДОВ')
+        print(f'{"="*50}')
+
+        total_edges = sum(len(v) for v in self.graph.values())
+        print(f'  Вершин: {len(self.graph)}')
+        print(f'  Рёбер:  {total_edges}')
+
         count = 0
         for item in self.graph.items():
             count += item[1].get(item[0], 0)
-        print(f'Кол-во пар вида товар А -> товар А: {count}')
+        print(f'\n  Самопетли (A → A):  {int(count)}')
 
         count = 0
         for items in self.dataset:
             count += len(set(items)) < len(items)
-        print(
-            f'Кол-во сессий, в которых есть циклы вида товар А -> ...\
- -> товар А: {count}')
+        print(f'  Сессий с циклами (A → ... → A): '
+              f'{count} ({count / len(self.dataset) * 100:.1f}%)')
 
         self.__scored_probabilities()
-
         self.__print_log_log_sessions()
 
     def __scored_probabilities(self) -> None:
-
         probabilities = []
         for item in self.graph.items():
             for b in item[1].items():
                 probabilities.append([item[0], b[0], b[1]])
         probabilities = sorted(probabilities, key=lambda x: x[2])
 
-        print(probabilities[:10])
-        print(probabilities[-10:])
+        print(f'\n  Переходы с наименьшей вероятностью:')
+        for src, dst, prob in probabilities[:5]:
+            print(f'    {src:>3d} → {dst:>3d}: P = {prob:.6f}')
+
+        print(f'\n  Переходы с наибольшей вероятностью:')
+        for src, dst, prob in probabilities[-5:]:
+            print(f'    {src:>3d} → {dst:>3d}: P = {prob:.4f}')
 
         probs = [p for _, _, p in probabilities]
         median_prob = np.median(probs)
+
+        print(f'\n  Медиана P(j|i): {median_prob:.4f}')
 
         fig, ax = plt.subplots(figsize=(8, 5))
         ax.hist(probs, bins=50, edgecolor='black', alpha=0.7,
@@ -161,7 +187,6 @@ class Eda:
         axes[1].axhline(0.8, color='#E74C3C', linestyle='--',
                         alpha=0.7, linewidth=1.5, label='80% просмотров')
 
-        # Находим ранг, при котором достигается 80%
         pareto_rank = np.searchsorted(cumulative, 0.8) + 1
         axes[1].axvline(pareto_rank, color='#E74C3C', linestyle=':',
                         alpha=0.5, linewidth=1)
@@ -188,8 +213,12 @@ class Eda:
         out_degrees = [len(x) for x in self.transitions.values()]
         sorted_degrees = sorted(out_degrees, reverse=True)
         median_deg = np.median(sorted_degrees)
-        print(f'Максимальное число исходящих товаров: {sorted_degrees[0]}')
-        print(f'Минимальное число исходящих товаров: {sorted_degrees[-1]}')
+
+        print(f'\n  Out-degree вершин:')
+        print(f'    Макс: {sorted_degrees[0]}')
+        print(f'    Мин:  {sorted_degrees[-1]}')
+        print(f'    Медиана: {median_deg:.0f}')
+
         ranks = range(1, len(sorted_degrees) + 1)
 
         fig, ax = plt.subplots(figsize=(8, 5))
