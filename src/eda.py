@@ -33,8 +33,12 @@ class Eda:
     def __print_sessions_info(self) -> None:
         self.__print_shape()
 
+        print('5 самых популярных первых товаров')
+
         counter1 = Counter(self.df.iloc[:, 0])
         print(counter1.most_common(5))
+
+        print('5 самых популярных последних товаров')
 
         counter2 = Counter(x[-1] for x in self.dataset)
         print(counter2.most_common(5))
@@ -83,15 +87,23 @@ class Eda:
         print(probabilities[-10:])
 
         probs = [p for _, _, p in probabilities]
+        median_prob = np.median(probs)
 
         fig, ax = plt.subplots(figsize=(8, 5))
-        ax.hist(probs, bins=50, edgecolor='black', alpha=0.7)
-        ax.set_xlabel('P(j | i)')
-        ax.set_ylabel('Число рёбер (log)')
+        ax.hist(probs, bins=50, edgecolor='black', alpha=0.7,
+                color='#5B9BD5', label=f'Рёбра графа (n={len(probs)})')
+        ax.axvline(median_prob, color='#E74C3C', linestyle='--',
+                   linewidth=1.5,
+                   label=f'Медиана = {median_prob:.4f}')
+        ax.set_xlabel('Вероятность перехода P(j | i)', fontsize=12)
+        ax.set_ylabel('Число рёбер', fontsize=12)
         ax.set_yscale('log')
-        ax.set_title('Распределение вероятностей переходов')
+        ax.set_title('Распределение вероятностей переходов\n'
+                     '(логарифмическая шкала по оси Y)',
+                     fontsize=13, fontweight='bold')
+        ax.legend(fontsize=10, loc='upper right')
         ax.grid(alpha=0.3)
-
+        plt.tight_layout()
         plt.show()
 
     def __print_shape(self) -> None:
@@ -99,10 +111,29 @@ class Eda:
         print(f'Датасет: {shape[0]} записей')
 
     def __print_hist_len_sessions(self) -> None:
-        plt.figure(figsize=(8, 5))
+        mean_len = self.df["session_length"].mean()
+        median_len = self.df["session_length"].median()
+
+        fig, ax = plt.subplots(figsize=(8, 5))
         sns.histplot(data=self.df["session_length"],
-                     bins=self.max_session, binwidth=1)
-        plt.xticks(np.arange(0, 21, 1))
+                     bins=self.max_session, binwidth=1,
+                     color='#5B9BD5', edgecolor='black',
+                     alpha=0.7, ax=ax,
+                     label=f'Сессии (n={len(self.df)})')
+        ax.axvline(mean_len, color='#E74C3C', linestyle='--',
+                   linewidth=1.5,
+                   label=f'Среднее = {mean_len:.1f}')
+        ax.axvline(median_len, color='#2ECC71', linestyle='-.',
+                   linewidth=1.5,
+                   label=f'Медиана = {median_len:.1f}')
+        ax.set_xlabel('Длина сессии (кол-во товаров)', fontsize=12)
+        ax.set_ylabel('Число сессий', fontsize=12)
+        ax.set_title('Распределение длин сессий', fontsize=13,
+                     fontweight='bold')
+        ax.set_xticks(np.arange(0, self.max_session + 1, 1))
+        ax.legend(fontsize=10, loc='upper left')
+        ax.grid(axis='y', alpha=0.3)
+        plt.tight_layout()
         plt.show()
 
     def __print_log_log_goods(self) -> None:
@@ -110,19 +141,44 @@ class Eda:
         ranks = range(1, len(sorted_freqs) + 1)
 
         fig, axes = plt.subplots(1, 2, figsize=(14, 5))
+
+        # --- Левый: log-log ---
         axes[0].loglog(ranks, sorted_freqs, marker='.',
-                       linestyle='none', alpha=0.5)
-        axes[0].set_xlabel('Ранг товара')
-        axes[0].set_ylabel('Число просмотров')
-        axes[0].set_title('Распределение частот (log-log)')
+                       linestyle='none', alpha=0.6,
+                       color='#5B9BD5',
+                       label=f'Товары (n={len(sorted_freqs)})')
+        axes[0].set_xlabel('Ранг товара', fontsize=12)
+        axes[0].set_ylabel('Число просмотров', fontsize=12)
+        axes[0].set_title('Распределение частот товаров (log-log)',
+                          fontsize=13, fontweight='bold')
+        axes[0].legend(fontsize=10, loc='upper right')
         axes[0].grid(True, which='both', alpha=0.3)
 
+        # --- Правый: Парето ---
         cumulative = np.cumsum(sorted_freqs) / sum(sorted_freqs)
-        axes[1].plot(ranks, cumulative)
-        axes[1].axhline(0.8, color='red', linestyle='--', alpha=0.5)
-        axes[1].set_xlabel('Ранг товара')
-        axes[1].set_ylabel('Кумулятивная доля просмотров')
-        axes[1].set_title('Парето-кривая')
+        axes[1].plot(ranks, cumulative, color='#5B9BD5',
+                     linewidth=2, label='Кумулятивная доля')
+        axes[1].axhline(0.8, color='#E74C3C', linestyle='--',
+                        alpha=0.7, linewidth=1.5, label='80% просмотров')
+
+        # Находим ранг, при котором достигается 80%
+        pareto_rank = np.searchsorted(cumulative, 0.8) + 1
+        axes[1].axvline(pareto_rank, color='#E74C3C', linestyle=':',
+                        alpha=0.5, linewidth=1)
+        axes[1].annotate(f'{pareto_rank} товаров дают 80%\nпросмотров',
+                         xy=(pareto_rank, 0.8),
+                         xytext=(pareto_rank + 40, 0.65),
+                         fontsize=9,
+                         arrowprops=dict(arrowstyle='->', color='gray'),
+                         bbox=dict(boxstyle='round,pad=0.3',
+                                   facecolor='lightyellow',
+                                   edgecolor='gray'))
+
+        axes[1].set_xlabel('Ранг товара', fontsize=12)
+        axes[1].set_ylabel('Кумулятивная доля просмотров', fontsize=12)
+        axes[1].set_title('Парето-кривая (принцип 80/20)',
+                          fontsize=13, fontweight='bold')
+        axes[1].legend(fontsize=10, loc='lower right')
         axes[1].grid(alpha=0.3)
 
         fig.tight_layout()
@@ -131,20 +187,42 @@ class Eda:
     def __print_log_log_sessions(self) -> None:
         out_degrees = [len(x) for x in self.transitions.values()]
         sorted_degrees = sorted(out_degrees, reverse=True)
+        median_deg = np.median(sorted_degrees)
         print(f'Максимальное число исходящих товаров: {sorted_degrees[0]}')
         print(f'Минимальное число исходящих товаров: {sorted_degrees[-1]}')
         ranks = range(1, len(sorted_degrees) + 1)
 
         fig, ax = plt.subplots(figsize=(8, 5))
         ax.loglog(ranks, sorted_degrees, marker='.',
-                  linestyle='none', alpha=0.5)
-        ax.set_xlabel('Ранг товара (по out-degree)')
-        ax.set_ylabel('Out-degree (число уникальных соседей)')
-        ax.set_title('Распределение out-degree вершин (log-log)')
+                  linestyle='none', alpha=0.6,
+                  color='#5B9BD5',
+                  label=f'Товары-вершины (n={len(sorted_degrees)})')
+        ax.axhline(median_deg, color='#2ECC71', linestyle='-.',
+                   linewidth=1.5,
+                   label=f'Медиана out-degree = {median_deg:.0f}')
+        ax.set_xlabel('Ранг товара (по out-degree)', fontsize=12)
+        ax.set_ylabel('Out-degree (число уникальных соседей)', fontsize=12)
+        ax.set_title('Распределение out-degree вершин графа (log-log)',
+                     fontsize=13, fontweight='bold')
+        ax.legend(fontsize=10, loc='upper right')
         ax.grid(True, which='both', alpha=0.3)
+        plt.tight_layout()
         plt.show()
 
     def __print_box_sessions(self) -> None:
-        plt.figure(figsize=(5, 8))
-        sns.boxplot(data=self.df["session_length"])
+        mean_len = self.df["session_length"].mean()
+
+        fig, ax = plt.subplots(figsize=(6, 4))
+        sns.boxplot(data=self.df["session_length"], orient='h',
+                    color='#5B9BD5', width=0.5, ax=ax)
+        ax.axvline(mean_len, color='#E74C3C', linestyle='--',
+                   linewidth=1.5,
+                   label=f'Среднее = {mean_len:.1f}')
+        ax.set_xlabel('Длина сессии (кол-во товаров)', fontsize=12)
+        ax.set_ylabel('')
+        ax.set_title('Боксплот длин сессий', fontsize=13,
+                     fontweight='bold')
+        ax.legend(fontsize=10, loc='upper right')
+        ax.grid(axis='x', alpha=0.3)
+        plt.tight_layout()
         plt.show()
